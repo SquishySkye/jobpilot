@@ -21,7 +21,10 @@ jobs:
         run: pip install -r windows/kern/requirements.txt
       # Plattformunabhängige Tests des Kerns (ohne GTK-Oberfläche) auch unter Windows
       - name: Kern testen
-        run: python -m unittest tests.test_land tests.test_assistent tests.test_api tests.test_pdfsatz tests.test_storage tests.test_sources tests.test_fortschritt -v
+        run: python -m unittest tests.test_land tests.test_assistent tests.test_api tests.test_pdfsatz tests.test_storage tests.test_sources tests.test_fortschritt tests.test_vorlage.WindowsFontTests -v
+      # Echte Windows-Registry: Arial muss gefunden werden, und zwar sofort (früher ~90 s Dateiscan)
+      - name: Schriftsuche prüfen
+        run: python -c "import time; from jobpilot import vorlage as v; t=time.monotonic(); i=v._windows_font_index(); d=time.monotonic()-t; print(len(i), 'Schriften in', round(d,2), 's'); print(v.windows_font('Calibri', False, False)); assert ('arial', False, False) in i and d < 10"
       - name: Kern bauen
         run: pyinstaller --noconfirm --onedir --name jobpilot-kern --collect-data docx --collect-data tzdata --paths . windows/kern/jobpilot_kern.py
       - name: Gebauten Kern prüfen

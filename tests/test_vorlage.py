@@ -250,3 +250,31 @@ class ParagraphTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WindowsFontTests(unittest.TestCase):
+    """Schriftsuche unter Windows über die Registry statt jede Schriftdatei zu öffnen."""
+
+    def test_registry_index(self):
+        from unittest import mock
+        from jobpilot import vorlage
+        with tempfile.TemporaryDirectory() as folder:
+            files = {}
+            for name in ("segoeuisb.ttf", "segoeui.ttf", "calibriz.ttf", "cambria.ttc"):
+                files[name] = Path(folder) / name
+                files[name].write_bytes(b"x")
+            entries = [("Segoe UI Semibold (TrueType)", files["segoeuisb.ttf"]),
+                       ("Segoe UI (TrueType)", files["segoeui.ttf"]),
+                       ("Calibri Bold Italic (TrueType)", files["calibriz.ttf"]),
+                       ("Cambria & Cambria Math (TrueType)", files["cambria.ttc"]),
+                       ("Fehlt (TrueType)", Path(folder) / "fehlt.ttf")]
+            vorlage._windows_font_index.cache_clear()
+            try:
+                with mock.patch.object(vorlage, "_registry_fonts", return_value=entries):
+                    index = vorlage._windows_font_index()
+            finally:
+                vorlage._windows_font_index.cache_clear()
+        self.assertEqual(index[("segoeui", False, False)][0], str(files["segoeui.ttf"]))
+        self.assertEqual(index[("calibri", True, True)][0], str(files["calibriz.ttf"]))
+        self.assertIn(("cambriamath", False, False), index)
+        self.assertNotIn(("fehlt", False, False), index)

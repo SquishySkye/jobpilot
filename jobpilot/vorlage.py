@@ -376,11 +376,56 @@ def _style_free(name: str) -> str:
     return re.sub(r"[\s_]", "", name).casefold()
 
 
+def _registry_fonts() -> list[tuple[str, Path]]:
+    """Schriften aus der Windows-Registry: („Calibri Bold Italic (TrueType)“, Datei).
+
+    Systemweit (HKLM, Dateiname relativ zu %WINDIR%\\Fonts) und je Nutzer installiert (HKCU, voller Pfad).
+    Die Registry kennt Namen und Dateien schon – das spart das Öffnen jeder einzelnen Schriftdatei."""
+    import winreg
+    folder = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    entries = []
+    for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            key = winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts")
+        except OSError:
+            continue
+        with key:
+            for number in range(winreg.QueryInfoKey(key)[1]):
+                name, value, _ = winreg.EnumValue(key, number)
+                path = Path(value) if Path(value).is_absolute() else folder / value
+                entries.append((name, path))
+    return entries
+
+
+def _registry_key(name: str) -> list[tuple[str, bool, bool]]:
+    """„Calibri Bold Italic (TrueType)“ -> [("calibri", True, True)]; „Cambria & Cambria Math“ -> zwei Familien."""
+    name = re.sub(r"\s*\((TrueType|OpenType)\)\s*$", "", name)
+    keys = []
+    for part in name.split(" & "):
+        bold = bool(re.search(r"\b(Bold|Fett)\b", part))
+        italic = bool(re.search(r"\b(Italic|Oblique|Kursiv)\b", part))
+        keys.append((_style_free(part), bold, italic))
+    return keys
+
+
 @lru_cache(maxsize=1)
 def _windows_font_index() -> dict:
-    """Alle Schriften in %WINDIR%\\Fonts: (Familie, fett, kursiv) -> (Datei, Name). Einmal je Programmlauf."""
-    folder = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    """Alle installierten Schriften: (Familie, fett, kursiv) -> (Datei, Name). Einmal je Programmlauf.
+
+    Zuerst über die Registry (sofort). Nur wenn das nicht geht, jede Datei in %WINDIR%\\Fonts öffnen –
+    das dauerte auf einem Windows mit vielen Schriften rund 90 s beim ersten „Mit KI anpassen“."""
     index = {}
+    try:
+        # kürzeste Namen zuerst: „Segoe UI“ vor „Segoe UI Semibold“ (sonst gälte Semibold als normaler Schnitt)
+        for name, path in sorted(_registry_fonts(), key=lambda entry: len(entry[0])):
+            if path.suffix.lower() in (".ttf", ".ttc", ".otf") and path.is_file():
+                for key in _registry_key(name):
+                    index.setdefault(key, (str(path), re.sub(r"\s*\(.*\)$", "", name)))
+    except (ImportError, OSError):
+        index = {}
+    if index:
+        return index
+    folder = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
     for path in sorted(folder.glob("*.tt[fc]")) + sorted(folder.glob("*.otf")):
         try:
             font = pymupdf.Font(fontfile=str(path))
