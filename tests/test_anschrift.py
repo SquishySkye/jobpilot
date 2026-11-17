@@ -45,9 +45,9 @@ class AddressTextTests(unittest.TestCase):
         self.assertEqual(anschrift.lines(job, {"city": "90402 Nürnberg"}), ["Opal GmbH", "Opalweg 7", "90408 Nürnberg"])
         # Bewerbung aus Österreich nach Deutschland: Land als letzte Zeile
         abroad = anschrift.lines(job, {"city": "6020 Innsbruck"})
-        self.assertEqual(abroad[-1], "Deutschland")
+        self.assertEqual(abroad[-1], "DEUTSCHLAND")
         # Vorlage mit nur zwei Zeilen: nichts fällt weg
-        self.assertEqual(anschrift.fit(abroad, 2), ["Opal GmbH", "Opalweg 7, 90408 Nürnberg, Deutschland"])
+        self.assertEqual(anschrift.fit(abroad, 2), ["Opal GmbH", "Opalweg 7, 90408 Nürnberg, DEUTSCHLAND"])
         self.assertEqual(anschrift.fit(abroad[:3], 4), ["Opal GmbH", "Opalweg 7", "90408 Nürnberg", ""])
 
 

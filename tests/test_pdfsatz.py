@@ -27,7 +27,7 @@ class PdfSatzTests(unittest.TestCase):
         body = "Sehr geehrte Damen und Herren,\n\n" + "Ich freue mich über 2.696 € „brutto“. " * 120
         pages, text = self.text(pdfsatz.render_letter(self.folder / "a.pdf", PROFILE, JOB, body))
         self.assertEqual(pages, 2)
-        for part in ("Muster GmbH", "Industriestraße 5", "80333 München", "Deutschland", "Graz,",
+        for part in ("Muster GmbH", "Industriestraße 5", "80333 München", "DEUTSCHLAND", "Graz,",
                      "Bewerbung als Elektriker/in", "2.696 €", "„brutto“"):
             self.assertIn(part, text)
 

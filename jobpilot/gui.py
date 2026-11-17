@@ -589,6 +589,12 @@ class Window(FortschrittMixin, AssistentMixin, Adw.ApplicationWindow):
         # Anschrift fürs Anschriftfeld samt Quelle – fehlt sie, ist „Ja“ gesperrt
         complete = anschrift.complete(job.get("address"))
         text.append(label(("📍 " if complete else "⚠ ") + address_note(job), ["caption", "dim-label" if complete else "error"]))
+        # Format nach dem Land der Stelle (DIN 5008 / ÖNORM A 1080) und passende Hinweise
+        country = land.job_country(job)
+        text.append(label(f"🗎 Format: {land.COUNTRY_NAMES[country]} ({land.STANDARDS[country]['norm']})",
+                          ["caption", "dim-label"]))
+        for hint in self.service.country_hints(job):
+            text.append(label("💡 " + hint, ["caption", "warning"]))
         way, target = self.service.route(job)
         text.append(label({"email": f"✉ Wird per E-Mail an {target} gesendet",
                            "portal": "🌐 Über das Bewerbungsportal der Firma – Jobpilot öffnet Portal und fertige PDF",

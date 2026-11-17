@@ -16,7 +16,7 @@ from datetime import date
 from pathlib import Path
 import re
 
-from . import anschrift
+from . import anschrift, land
 
 # Cairo/Pango (GTK) setzt am schönsten, gibt es aber nur unter Linux. Fehlt es (Windows-Fassung),
 # übernehmen die gleichnamigen Funktionen aus pdfsatz.py (PyMuPDF) – siehe Ende der Datei.
@@ -96,7 +96,8 @@ def render_letter(path: Path, profile: dict, job: dict, body: str, today: date |
 
     # Datum rechtsbündig, Betreff fett
     place = city_only(profile.get("city", ""))
-    dated = (place + ", " if place else "") + today.strftime("%d.%m.%Y")
+    # Datum nach dem Standard des Ziellands (land.STANDARDS): Deutschland 17.11.2026, Österreich 17. November 2026
+    dated = (place + ", " if place else "") + land.letter_date(today, land.job_country(job))
     _draw(context, _layout(context, dated, 11, width=TEXT_W, align=Pango.Alignment.RIGHT), LEFT, 98 * MM)
     y = _draw(context, _layout(context, "Bewerbung als " + job["title"], 11, bold=True, width=TEXT_W),
               LEFT, 107 * MM)

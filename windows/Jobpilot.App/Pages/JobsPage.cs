@@ -35,6 +35,7 @@ public sealed class JobsPage : ISeite
     private readonly TextBox _street = Ui.Field("Straße und Hausnummer der Firma");
     private readonly TextBox _place = Ui.Field("PLZ und Ort der Firma", "1010 Wien");
     private readonly TextBlock _addressNote = Ui.Hint();
+    private readonly TextBlock _format = Ui.Hint();          // Länderformat (DIN 5008 / ÖNORM A 1080) + Hinweise
     private readonly StackPanel _detail = new() { Spacing = 8 };
     private string? _current;
     private string _wantedTab = "ad";
@@ -107,7 +108,7 @@ public sealed class JobsPage : ISeite
             Ui.Plain("Exportieren", () => _ = Export(openPdf: false), Symbol.Folder),
             Ui.Plain("Über Portal beworben", () => _ = Portal(), Symbol.Accept),
             Ui.Accent("Bewerbung senden", () => _ = Send(), Symbol.Send));
-        return Ui.Column(12, Ui.Card(address), _recipient, _recipientOk, buttons1, _draft, _approved, buttons2,
+        return Ui.Column(12, _format, Ui.Card(address), _recipient, _recipientOk, buttons1, _draft, _approved, buttons2,
             Ui.Hint("Gesendet wird nur mit „Bewerbung senden“ – nach einer Rückfrage. Das SMTP-Passwort steht unter Einstellungen."));
     }
 
@@ -183,6 +184,8 @@ public sealed class JobsPage : ISeite
         _street.Text = address.Str("street");
         _place.Text = $"{address.Str("postcode")} {address.Str("city")}".Trim();
         _addressNote.Text = address.ValueKind == JsonValueKind.Object ? "Quelle: " + address.Str("source") : "Noch keine Anschrift – ohne sie wird nichts gesendet.";
+        var hints = string.Join("\n", _job.Items("hints").Select(h => "💡 " + h.GetString()));
+        _format.Text = $"Format nach dem Land der Stelle: {_job.Str("country")} ({_job.Str("norm")})" + (hints.Length > 0 ? "\n" + hints : "");
         foreach (PivotItem item in _tabs.Items)
             if ((string)item.Tag == _wantedTab) _tabs.SelectedItem = item;
         _wantedTab = "ad";

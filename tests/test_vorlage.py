@@ -232,5 +232,21 @@ class VorlageServiceTests(unittest.TestCase):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+class ParagraphTests(unittest.TestCase):
+    """Anschreiben mit lauter einzeiligen Absätzen (gleicher Abstand überall): früher wurde daraus EIN Absatz,
+    und die Grußformel stand im neuen Brief doppelt."""
+
+    def test_single_line_paragraphs_and_closing(self):
+        folder = Path(tempfile.mkdtemp())
+        info = vorlage.analyze(sample_pdf(folder / "a.pdf"), {}, {"name": "Max Muster"})
+        paragraphs = info["letter_text"].split("\n\n")
+        self.assertEqual(paragraphs[0], "Sehr geehrte Damen und Herren,")
+        self.assertIn("Mit freundlichen Grüßen", paragraphs)
+
+    def test_closing_inside_paragraph_is_cut(self):
+        body = vorlage.letter_body("Sehr geehrte Damen und Herren, ich freue mich. Mit freundlichen Grüßen\n\nMax")
+        self.assertEqual(body, ["Sehr geehrte Damen und Herren, ich freue mich."])
+
+
 if __name__ == "__main__":
     unittest.main()

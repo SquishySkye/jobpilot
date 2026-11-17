@@ -16,7 +16,7 @@ function Save-Screen([string]$path) {
 }
 
 $failed = $false
-foreach ($page in "start", "jobs", "queue", "applications", "search", "profile", "settings") {
+foreach ($page in "start", "jobs", "queue", "applications", "search", "profile", "documents", "settings") {
     $env:JOBPILOT_START_PAGE = $page
     $app = Start-Process -FilePath (Join-Path $AppDir "Jobpilot.exe") -PassThru
     $deadline = (Get-Date).AddSeconds(60)

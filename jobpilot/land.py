@@ -143,6 +143,69 @@ def adopt_country(search: dict, old_profile: dict, new_profile: dict) -> bool:
     return True
 
 
+# --- Bewerbungsstandard je Zielland -------------------------------------------------------------------
+# Das Format richtet sich nach dem Land der STELLE (wer sich von Graz nach München bewirbt, schreibt
+# deutsch-üblich), nicht nach dem Wohnort. Inhaltliches bleibt unangetastet – nur Form und Hinweise.
+STANDARDS = {
+    GERMANY: {
+        "norm": "DIN 5008",
+        "date": "numeric",                 # „Nürnberg, 17.11.2026“ (DIN 5008, in Deutschland üblich)
+        "photo": "optional",               # seit dem AGG freiwillig
+        "hints": ["Foto ist in Deutschland freiwillig.",
+                  "Lebenslauf tabellarisch, max. 2 Seiten, mit Datum und Unterschrift ist üblich."],
+    },
+    AUSTRIA: {
+        "norm": "ÖNORM A 1080",
+        "date": "long",                    # „Graz, 17. Jänner 2027“ – ausgeschrieben, österreichischer Monatsname
+        "photo": "expected",               # in Österreich erwartet
+        "hints": ["In Österreich ist ein Bewerbungsfoto üblich.",
+                  "Im Lebenslauf werden Geburtsdatum und Staatsbürgerschaft erwartet.",
+                  "Fragt die Anzeige nach der Gehaltsvorstellung: Bezug auf das Mindestentgelt (KV) nehmen."],
+    },
+}
+
+
+def job_country(job: dict) -> str:
+    """Land der Stelle: Firmenanschrift (PLZ) vor Angabe der Quelle vor Ort der Anzeige; sonst Deutschland."""
+    address = job.get("address") or {}
+    named = {"deutschland": GERMANY, "germany": GERMANY, "österreich": AUSTRIA, "austria": AUSTRIA}
+    if named.get(str(address.get("country", "")).casefold()):
+        return named[str(address["country"]).casefold()]
+    postcode = str(address.get("postcode", "")).strip()
+    if postcode.isdigit() and len(postcode) in (4, 5):
+        return AUSTRIA if len(postcode) == 4 else GERMANY
+    if str(job.get("country", "")).upper() in COUNTRY_NAMES:
+        return str(job["country"]).upper()
+    if job.get("source") == "EURES":
+        return AUSTRIA
+    location = job.get("location", "")
+    # Ort mit PLZ, sonst bekannte österreichische Stadt („Graz“, „Wien“ …)
+    return postcode_country(location) or (AUSTRIA if region_for(location.split(",")[0]) else GERMANY)
+
+
+def letter_date(day: date, country: str) -> str:
+    """Datum im Briefkopf nach dem Standard des Ziellands."""
+    if STANDARDS.get(country, STANDARDS[GERMANY])["date"] == "long":
+        return long_date(day, country)
+    return day.strftime("%d.%m.%Y")
+
+
+def country_hints(job: dict, documents: dict) -> list[str]:
+    """Hinweise zum Bewerbungsstandard des Ziellands, die zu DIESER Bewerbung passen (für Freigabe/Vorschau).
+    Es wird nichts automatisch in den Text geschrieben – nur aufmerksam gemacht."""
+    country = job_country(job)
+    hints = []
+    has_photo = bool(documents.get("photo") or documents.get("cover") or documents.get("application"))
+    if STANDARDS[country]["photo"] == "expected" and not has_photo:
+        hints.append("In Österreich wird ein Bewerbungsfoto erwartet – unter „Unterlagen“ hochladen.")
+    text = (job.get("description") or "").casefold()
+    if country == AUSTRIA and "gehaltsvorstellung" in text:
+        pay = salary_label(job.get("salary"))
+        hints.append("Die Anzeige fragt nach deiner Gehaltsvorstellung" + (f" (laut Anzeige {pay})" if pay else "")
+                     + " – im Anschreiben einen Betrag nennen.")
+    return hints
+
+
 def long_date(day: date, country: str = GERMANY) -> str:
     """„17. Jänner 2027“ in Österreich, „17. Januar 2027“ in Deutschland."""
     months = MONTHS_AT if country == AUSTRIA else MONTHS_DE

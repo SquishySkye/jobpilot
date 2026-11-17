@@ -133,9 +133,27 @@ Beim ersten Umstellen schaltet Jobpilot die Österreich-Suche mit automatischer 
 - **Gehalt:** In Österreich muss jede Anzeige das Mindestentgelt nennen (§ 9 GlBG). Jobpilot liest
   die Angabe wörtlich aus dem Text („ab 2.696 € brutto/Monat (Überzahlung möglich)“) und zeigt sie
   in Liste, Stellenansicht und Freigabe; die Assistentin nutzt sie bei der Gehaltsfrage im Gesprächstraining.
-- **Anschriftfeld:** Das Land steht nur bei Post ins Ausland (Graz → München: „Deutschland“).
+- **Anschriftfeld:** Das Land steht nur bei Post ins Ausland, in Großbuchstaben (DIN 5008/Post):
+  Graz → München: „DEUTSCHLAND“.
 - **Termine:** Antworten an Firmen schreiben „Jänner“; „Jänner“ in Einladungen wird erkannt.
 - Vierstellige PLZ, österreichische Impressen und `.at`-Seiten werden bei der Anschriftsuche berücksichtigt.
+
+## Bewerbungsformat nach Zielland
+
+Das Format richtet sich nach dem **Land der Stelle** (Firmenanschrift, sonst Anzeige), nicht nach dem
+Wohnort – wer sich von Graz nach München bewirbt, schreibt deutsch-üblich (`land.STANDARDS`):
+
+| | Deutschland (DIN 5008) | Österreich (ÖNORM A 1080) |
+|---|---|---|
+| Datum (erzeugtes Anschreiben) | Nürnberg, 17.11.2026 | Graz, 17. Jänner 2027 |
+| Datum (eigene Vorlage) | Format der Vorlage bleibt | Format bleibt, Monatsname österreichisch |
+| Land im Anschriftfeld | nur bei Auslandspost, GROSSBUCHSTABEN | ebenso |
+| Foto | freiwillig | erwartet – Hinweis, wenn keins hinterlegt ist |
+| Hinweise | – | Geburtsdatum/Staatsbürgerschaft im Lebenslauf; Gehaltsvorstellung, wenn die Anzeige fragt |
+
+Die **komplette eigene Bewerbung** (Unterlagen → Komplette Bewerbung, PDF oder Word) bleibt im Design
+unverändert; je Stelle wechseln Firma, Stelle, Datum, Anschrift und Brieftext. Hinweise zum Land stehen
+auf der Freigabekarte und in der Vorschau. Inhalt wird nie automatisch ergänzt.
 
 ## Assistentin (Lobo)
 
@@ -161,12 +179,15 @@ Die App startet ihn selbst und spricht über `127.0.0.1` mit einem Zufallsschlü
 (`jobpilot/api.py`); schließt die App, beendet sich der Kern.
 
 - Seiten: Assistentin (Chat, Tagesplan, Fortschritt), Stellen, Freigabe, Bewerbungen, Suche, Profil,
-  Einstellungen. Daten unter `%LOCALAPPDATA%\Jobpilot`, Mail-Passwort in der
+  Unterlagen (komplette Bewerbung als Vorlage, Deckblatt, Lebenslauf, Zeugnisse, Foto), Einstellungen.
+  Schriften der eigenen Vorlage sucht Jobpilot unter Windows in `C:\Windows\Fonts`. Daten unter `%LOCALAPPDATA%\Jobpilot`, Mail-Passwort in der
   Windows-Anmeldeinformationsverwaltung.
 - PDFs setzt unter Windows PyMuPDF (`jobpilot/pdfsatz.py`, gleiches Layout), Word-Vorlagen brauchen
   LibreOffice. KI: [Ollama für Windows](https://ollama.com), dann `ollama pull gemma3:4b`.
 - Gebaut wird per GitHub Actions (`.github/workflows/windows.yml`): Kern-Tests unter Windows,
-  Kern bauen und prüfen, App bauen, Starttest mit Bildschirmfotos. Ein Tag `v*` legt eine ZIP als
+  Kern bauen und prüfen, **Bewerbungstest** (`windows/tools/bewerbung-test.py`: komplette Mappen DE/AT in
+  beide Richtungen und mit eigener Vorlage, PDF-Inhalt geprüft), App bauen, Starttest, **Oberflächentest**
+  (`windows/tools/ui-test.ps1`: eintragen → speichern → Neustart → noch da, Chat, echte Suche). Ein Tag `v*` legt eine ZIP als
   Release an. Nicht dabei (nur Linux): 3D-Figur auf der Bühne, Desktop-Maskottchen, Google-Kalender-Knopf.
 
 ## Anschrift der Firma

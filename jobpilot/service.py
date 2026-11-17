@@ -1137,6 +1137,11 @@ class Service:
             data["settings"]["documents"] = docs
         self.store.change(update)
 
+    def country_hints(self, job: dict) -> list[str]:
+        """Hinweise nach dem Bewerbungsstandard des Ziellands der Stelle (land.STANDARDS)."""
+        documents_ = self.store.setting("documents", {}) or {}
+        return land.country_hints(job, documents_)
+
     def preview(self, job_id: str) -> dict:
         """Angepasste Mappe erzeugen und ihre Seiten als Bilder liefern.
         Rückgabe: {"after": Seiten neu, "before": Seiten der Vorlage (nur mit Designvorlage),
@@ -1150,7 +1155,9 @@ class Service:
             shutil.rmtree(folder)
         result = documents.build_package(data, job, folder / "mappe")
         preview = {"after": vorlage.render_pages(result["package"], folder, "neu"), "before": [], "marked": [],
-                   "warnings": result.get("warnings", []), "pdf": result["package"]}
+                   # Hinweise zum Bewerbungsstandard des Ziellands (z. B. Foto in Österreich) dazu
+                   "warnings": result.get("warnings", []) + self.country_hints(job),
+                   "pdf": result["package"]}
         if result.get("original"):
             preview["before"] = vorlage.render_pages(result["original"], folder, "alt")
             preview["marked"] = vorlage.render_pages(result["package"], folder, "markiert", marks=result["changes"])

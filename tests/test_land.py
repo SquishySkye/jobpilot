@@ -34,6 +34,40 @@ class CountryTests(unittest.TestCase):
         self.assertEqual(land.long_date(date(2027, 1, 4), "DE"), "4. Januar 2027")
 
 
+class StandardTests(unittest.TestCase):
+    """Format der Bewerbung nach dem Land der STELLE, nicht nach dem Wohnort."""
+
+    def test_job_country_prefers_company_address(self):
+        vienna = {"address": {"postcode": "1060", "city": "Wien"}, "source": "Bundesagentur"}
+        self.assertEqual(land.job_country(vienna), "AT")
+        self.assertEqual(land.job_country({"address": {"postcode": "80331"}, "source": "EURES"}), "DE")
+        self.assertEqual(land.job_country({"source": "EURES"}), "AT")
+        self.assertEqual(land.job_country({"location": "8010 Graz"}), "AT")
+        self.assertEqual(land.job_country({"location": "Berlin"}), "DE")
+        self.assertEqual(land.job_country({"location": "Graz"}), "AT")
+
+    def test_letter_date_by_target_country(self):
+        self.assertEqual(land.letter_date(date(2027, 1, 4), "AT"), "4. Jänner 2027")
+        self.assertEqual(land.letter_date(date(2027, 1, 4), "DE"), "04.01.2027")
+
+    def test_template_date_follows_target_country(self):
+        from jobpilot import vorlage
+        # Format der eigenen Vorlage bleibt (schmale Datumsfelder), nur der Monatsname folgt dem Zielland
+        self.assertEqual(vorlage.format_date_like("14.09.2026", date(2027, 1, 4), "AT"), "04.01.2027")
+        self.assertEqual(vorlage.format_date_like("14. September 2026", date(2027, 1, 4), "AT"), "4. Jänner 2027")
+        self.assertEqual(vorlage.format_date_like("14.09.2026", date(2027, 1, 4), "DE"), "04.01.2027")
+        self.assertEqual(vorlage.format_date_like("14. Jänner 2026", date(2027, 3, 4), "DE"), "4. März 2027")
+
+    def test_hints_for_austria(self):
+        job = {"source": "EURES", "description": "Bitte Gehaltsvorstellung angeben.",
+               "salary": {"amount": 2800.0, "period": "Monat", "overpay": False}}
+        hints = land.country_hints(job, {})
+        self.assertTrue(any("Bewerbungsfoto" in hint for hint in hints))
+        self.assertTrue(any("2.800 € brutto/Monat" in hint for hint in hints))
+        self.assertEqual(land.country_hints(job, {"photo": "/foto.jpg"})[0].startswith("Die Anzeige"), True)
+        self.assertEqual(land.country_hints({"location": "München"}, {}), [])
+
+
 class SalaryTests(unittest.TestCase):
     def test_austrian_minimum_salary(self):
         text = ("Bewerben Sie sich jetzt. Das Mindestentgelt für die Stelle als Elektriker/in beträgt "
@@ -107,7 +141,7 @@ class AddressFieldTests(unittest.TestCase):
                                                  "country": "", "source": "Bundesagentur"}}
 
     def test_country_line_only_abroad(self):
-        self.assertEqual(anschrift.lines(self.job, {"country": "AT"})[-1], "Deutschland")
+        self.assertEqual(anschrift.lines(self.job, {"country": "AT"})[-1], "DEUTSCHLAND")   # DIN 5008: Bestimmungsland in Großbuchstaben
         self.assertEqual(anschrift.lines(self.job, {"city": "80331 München"})[-1], "80333 München")
         self.assertEqual(anschrift.lines(self.job, {})[-1], "80333 München")
 

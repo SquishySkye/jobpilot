@@ -122,7 +122,8 @@ def lines(job: dict, profile: dict | None = None) -> list[str]:
     country = address.get("country") or ("Österreich" if len(address["postcode"]) == 4 else "Deutschland")
     home = _home_country(profile)
     if home and country != home:
-        result.append(country)
+        # Bestimmungsland bei Post ins Ausland in Großbuchstaben (DIN 5008, Empfehlung der Post/UPU)
+        result.append(country.upper())
     return result
 
 

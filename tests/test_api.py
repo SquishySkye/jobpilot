@@ -74,6 +74,28 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(answer["ok"], answer)
         self.assertEqual(self.store.snapshot()["search"]["terms"], "Elektriker, Monteur")
 
+    def test_documents_upload_list_remove(self):
+        import pymupdf, tempfile
+        from pathlib import Path
+        folder = Path(tempfile.mkdtemp())
+        cv = folder / "Mein Lebenslauf.pdf"
+        document = pymupdf.open()
+        document.new_page().insert_text((72, 72), "Lebenslauf")
+        document.save(cv)
+        self.assertTrue(self.call("document", {"kind": "cv", "path": str(cv)})["ok"])
+        listed = self.call("documents")["result"]
+        self.assertEqual(listed["files"]["cv"][0]["name"], "Mein_Lebenslauf.pdf")
+        self.assertIsNone(listed["application"])
+        self.call("document_settings", {"package": "separate"})
+        self.assertEqual(self.call("documents")["result"]["package"], "separate")
+        self.call("remove_document", {"kind": "cv"})
+        self.assertEqual(self.call("documents")["result"]["files"]["cv"], [])
+
+    def test_job_detail_shows_target_country_format(self):
+        detail = self.call(f"job?id={self.job_id}")["result"]
+        self.assertEqual((detail["country"], detail["norm"]), ("Österreich", "ÖNORM A 1080"))
+        self.assertTrue(any("Bewerbungsfoto" in hint for hint in detail["hints"]))
+
     def test_moving_to_austria_turns_on_austrian_search(self):
         result = self.call("settings", {"profile": {"country": "AT"}})["result"]
         self.assertIn("Österreich-Suche", result["notice"])

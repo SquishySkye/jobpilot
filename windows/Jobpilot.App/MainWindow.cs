@@ -65,6 +65,7 @@ public sealed class MainWindow : Window, IShell
         _pages["applications"] = new Pages.ApplicationsPage(this);
         _pages["search"] = new Pages.SearchPage(this);
         _pages["profile"] = new Pages.ProfilePage(this);
+        _pages["documents"] = new Pages.DocumentsPage(this);
         _pages["settings"] = new Pages.SettingsPage(this);
 
         _navigation.IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed;
@@ -77,6 +78,7 @@ public sealed class MainWindow : Window, IShell
         AddItem("applications", "Bewerbungen", Symbol.Mail);
         AddItem("search", "Suche", Symbol.Find);
         AddItem("profile", "Profil", Symbol.Contact);
+        AddItem("documents", "Unterlagen", Symbol.Library);
         var settings = new NavigationViewItem { Content = "Einstellungen", Icon = new SymbolIcon(Symbol.Setting), Tag = "settings" };
         _items["settings"] = settings;
         _navigation.FooterMenuItems.Add(settings);

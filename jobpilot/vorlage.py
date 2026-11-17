@@ -50,10 +50,12 @@ ADAPTED_ROLES = ("cover", "letter")          # nur diese Seiten werden veränder
 SALUTATION = re.compile(r"^\s*(Sehr geehrte|Guten Tag|Hallo|Liebe|Lieber|Moin)\b", re.I)
 CLOSING = re.compile(r"^\s*(Mit (den )?(besten|freundlichen|herzlichen|vielen|lieben) Grüßen"
                      r"|(Freundliche|Beste|Viele|Herzliche|Liebe) Grüße)", re.I)
+CLOSING_ANYWHERE = re.compile(CLOSING.pattern.replace(r"^\s*", r"(?:^|(?<=[.!?]))\s*", 1), re.I | re.M)
 SUBJECT = re.compile(r"^\s*Bewerbung\b.*?\b(?:als|zum|zur)\s+(.+)$", re.I)
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
           "Oktober", "November", "Dezember"]
-DATE = re.compile(r"\b\d{1,2}\.\s?(?:\d{1,2}\.\s?\d{2,4}|(?:" + "|".join(MONTHS) + r")\s+\d{4})\b")
+# Alte Datumsangabe in der Vorlage erkennen – auch österreichisch „Jänner“
+DATE = re.compile(r"\b\d{1,2}\.\s?(?:\d{1,2}\.\s?\d{2,4}|(?:" + "|".join(MONTHS + ["Jänner"]) + r")\s+\d{4})\b")
 LEGAL_FORM = re.compile(r"[\s,]+(GmbH\s*&\s*Co\.?\s*KG(aA)?|gGmbH|GmbH|mbH|AG|KG|OHG|SE|e\.\s?V\.|eG|UG"
                         r"(\s*\(haftungsbeschränkt\))?|Inc\.?|Ltd\.?)$")
 CV_WORDS = re.compile(r"\b(Lebenslauf|Werdegang|Berufserfahrung|Beruflicher|Schulbildung|Ausbildung\s*:)", re.I)
@@ -187,7 +189,12 @@ def _paragraph_text(lines: list[Line]) -> str:
     normal = min(pitches) if pitches else lines[0].size * 1.2
     parts = [lines[0].text.strip()]
     for previous, line in zip(lines, lines[1:]):
-        separator = "\n\n" if line.baseline - previous.baseline > normal * 1.35 else " "
+        gap = line.baseline - previous.baseline
+        # Neuer Absatz: deutlich größerer Abstand als sonst – oder (bei lauter einzeiligen Absätzen, wo
+        # es kein „sonst“ gibt) mehr als ~1,7 Zeilenhöhen. Grußformel und Name stehen immer für sich.
+        new_paragraph = (gap > normal * 1.35 or gap > max(line.size, previous.size) * 1.7
+                         or CLOSING.match(line.text) or CLOSING.match(previous.text))
+        separator = "\n\n" if new_paragraph else " "
         if separator == " " and parts[-1].endswith("-"):
             # "Instand-" + "haltung" = Silbentrennung; "CNC-" + "Anlagen" = echter Bindestrich
             if re.search(r"[a-zäöüß]-$", parts[-1]) and line.text.strip()[:1].islower():
@@ -273,11 +280,15 @@ def analyze(pdf: Path, fields: dict | None = None, profile: dict | None = None) 
 
 # --- Ersetzungen ------------------------------------------------------------------------------
 
-def format_date_like(old: str, today: date) -> str:
-    """Heutiges Datum im Format des alten Datums ("14.09.2026", "10.8.2026", "14. September 2026")."""
-    for month in MONTHS:
+def format_date_like(old: str, today: date, country: str = "DE") -> str:
+    """Heutiges Datum im Format des alten Datums ("14.09.2026", "10.8.2026", "14. September 2026").
+    Das Format der eigenen Vorlage bleibt (beide sind nach DIN 5008 und ÖNORM A 1080 zulässig) – ein
+    ausgeschriebenes Datum passt oft nicht in ein schmales Datumsfeld und bräche um. Nur der Monatsname
+    folgt dem Zielland („Jänner“ in Österreich)."""
+    from . import land
+    for month in MONTHS + ["Jänner"]:
         if month in old:
-            return f"{today.day}. {MONTHS[today.month - 1]} {today.year}"
+            return land.long_date(today, country)
     day, month, year = re.split(r"\.\s?", old)
     # Führende Null nur, wenn das Original sie zeigt; "10.10." ist mehrdeutig -> mit Null
     short = any(len(part) == 1 for part in (day, month))
@@ -325,7 +336,8 @@ def replacements(info: dict, job: dict, today: date) -> dict:
     if info.get("subject") and job.get("title") and not (info.get("title") and info["title"] in info["subject"]):
         pairs[info["subject"]] = "Bewerbung als " + job["title"]
     if info.get("date"):
-        pairs[info["date"]] = format_date_like(info["date"], today)
+        from . import land
+        pairs[info["date"]] = format_date_like(info["date"], today, land.job_country(job))
     return {old: new for old, new in pairs.items() if old and old != new}
 
 
@@ -343,8 +355,12 @@ def letter_body(draft: str) -> list[str]:
     """Neuer Brieftext als Absätze, ohne Grußformel und Namen (die bleiben aus der Vorlage)."""
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", draft.strip()) if p.strip()]
     for index, paragraph in enumerate(paragraphs):
-        if CLOSING.match(paragraph):
-            paragraphs = paragraphs[:index]
+        # Grußformel auch mitten im Absatz finden („… freue ich mich. Mit freundlichen Grüßen“) –
+        # sonst stünde sie doppelt da (sie bleibt ja aus der Vorlage)
+        found = CLOSING_ANYWHERE.search(paragraph)
+        if found:
+            head = paragraph[:found.start()].strip()
+            paragraphs = paragraphs[:index] + ([head] if head else [])
             break
     if not paragraphs:
         raise ValueError("Das Anschreiben ist leer.")
@@ -353,9 +369,47 @@ def letter_body(draft: str) -> list[str]:
 
 # --- Schriften --------------------------------------------------------------------------------
 
+def _style_free(name: str) -> str:
+    """„Calibri Bold Italic“ / „Calibri-Bold“ -> „calibri“ (Vergleichsschlüssel einer Schriftfamilie)."""
+    name = font_family(name)
+    name = re.sub(r"\s+(Bold|Italic|Regular|Light|Semibold|SemiBold|Black|Oblique|Fett|Kursiv)\b.*$", "", name)
+    return re.sub(r"[\s_]", "", name).casefold()
+
+
+@lru_cache(maxsize=1)
+def _windows_font_index() -> dict:
+    """Alle Schriften in %WINDIR%\\Fonts: (Familie, fett, kursiv) -> (Datei, Name). Einmal je Programmlauf."""
+    folder = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    index = {}
+    for path in sorted(folder.glob("*.tt[fc]")) + sorted(folder.glob("*.otf")):
+        try:
+            font = pymupdf.Font(fontfile=str(path))
+        except Exception:
+            continue
+        key = (_style_free(font.name), bool(font.is_bold), bool(font.is_italic))
+        index.setdefault(key, (str(path), font.name))
+    return index
+
+
+def windows_font(family: str, bold: bool, italic: bool) -> tuple[str, str]:
+    """Schrift der Vorlage unter Windows finden (dort gibt es kein fontconfig). Fehlt sie: Arial im
+    passenden Schnitt. Nur Schriften, deren Text sich exakt zurücklesen lässt (pdfsatz.reads_back)."""
+    from .pdfsatz import reads_back
+    index = _windows_font_index()
+    for wanted in (_style_free(family), "arial"):
+        for style in ((bold, italic), (bold, False), (False, False)):
+            found = index.get((wanted, *style))
+            if found and reads_back(found[0]):
+                return found[0], font_family(found[1])
+    return "", ""
+
+
 @lru_cache(maxsize=64)
 def system_font(family: str, bold: bool, italic: bool) -> tuple[str, str]:
-    """Passende installierte Schrift über fontconfig. Rückgabe: (Datei, gefundene Familie)."""
+    """Passende installierte Schrift über fontconfig (Linux) bzw. den Windows-Schriftordner.
+    Rückgabe: (Datei, gefundene Familie)."""
+    if os.name == "nt":
+        return windows_font(family, bold, italic)
     pattern = f"{family}:weight={200 if bold else 80}:slant={100 if italic else 0}"
     try:
         found = subprocess.run(["fc-match", "-f", "%{file}\n%{family[0]}", pattern],

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pymupdf
 
-from . import anschrift
+from . import anschrift, land
 
 MM = 72 / 25.4
 PAGE_W, PAGE_H = 210 * MM, 297 * MM
@@ -150,7 +150,7 @@ def render_letter(path: Path, profile: dict, job: dict, body: str, today: date |
     satz.text(sender, LEFT, 50 * MM, 7, width=85 * MM)
     satz.text("\n".join(anschrift.lines(job, profile)), LEFT, 57 * MM, 11, width=85 * MM)
     place = city_only(profile.get("city", ""))
-    satz.text((place + ", " if place else "") + today.strftime("%d.%m.%Y"), LEFT, 98 * MM, 11,
+    satz.text((place + ", " if place else "") + land.letter_date(today, land.job_country(job)), LEFT, 98 * MM, 11,
               width=TEXT_W, align_right=True)
     y = satz.text("Bewerbung als " + job["title"], LEFT, 107 * MM, 11, bold=True, width=TEXT_W)
     satz.text(body.strip(), LEFT, y + 8 * MM, 11, width=TEXT_W, flow=True)

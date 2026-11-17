@@ -53,10 +53,13 @@ def job_summary(job: dict) -> dict:
             "outcome": job.get("outcome", ""), "sent_at": job.get("sent_at", "")}
 
 
-def job_detail(job: dict) -> dict:
-    """Alles, was die Stellenansicht braucht."""
+def job_detail(job: dict, documents: dict | None = None) -> dict:
+    """Alles, was die Stellenansicht braucht – inkl. Länderformat der Bewerbung und Hinweisen dazu."""
     review = job.get("review") or {}
+    country = land.job_country(job)
     return {**job_summary(job), "description": job.get("description", ""),
+            "country": land.COUNTRY_NAMES[country], "norm": land.STANDARDS[country]["norm"],
+            "hints": land.country_hints(job, documents or {}),
             "description_loaded": job.get("description_loaded", True),
             "review": {key: review.get(key) for key in ("score", "summary", "strengths", "gaps", "model")} if review else None,
             "draft": job.get("draft", ""), "draft_kind": job.get("draft_kind", ""),
@@ -117,7 +120,7 @@ class Kern:
         return [job_summary(job) for job in jobs[:400]]
 
     def job(self, query) -> dict:
-        return job_detail(self.store.job(query["id"][0]))
+        return job_detail(self.store.job(query["id"][0]), self.store.setting("documents", {}))
 
     def queue(self, _query) -> list[dict]:
         data = self.store.snapshot()
@@ -126,7 +129,7 @@ class Kern:
             if job["status"] != QUEUE_STATE:
                 continue
             way, target = self.service.route(job)
-            result.append({**job_detail(job), "route": way, "route_target": target})
+            result.append({**job_detail(job, data["settings"].get("documents", {})), "route": way, "route_target": target})
         return result
 
     def applications(self, _query) -> list[dict]:
@@ -244,14 +247,62 @@ class Kern:
         from .sources import import_text
         return import_text(Path(body["path"]))
 
+    # --- Unterlagen (komplette Bewerbung als Vorlage, Deckblatt, Lebenslauf, Zeugnisse, Foto) -----------
+    def documents(self, _query) -> dict:
+        """Hinterlegte Unterlagen und – bei kompletter Bewerbung – was Jobpilot darin erkannt hat."""
+        from . import documents as docs_module
+        docs = {**docs_module.default_documents(), **(self.store.setting("documents", {}) or {})}
+        files = {}
+        for kind in docs_module.KINDS:
+            value = docs.get(kind) or ([] if kind == "certificates" else "")
+            paths = value if isinstance(value, list) else [value] if value else []
+            # gespeichert als "<art>_<zeit>_<Originalname>": für die Anzeige den Originalnamen zeigen
+            files[kind] = [{"name": Path(path).name.split("_", 2)[-1], "path": path} for path in paths]
+        info = None
+        try:
+            found = self.service.application_info()
+        except Exception as error:               # beschädigte Datei: anzeigen statt abbrechen
+            found = {"problems": [str(error)]}
+        if found:
+            info = {key: found.get(key) for key in ("pages", "roles", "company", "title", "date", "subject",
+                                                     "letter_page", "problems")}
+        return {"kinds": docs_module.KINDS, "files": files, "cover_mode": docs.get("cover_mode", "generate"),
+                "package": docs.get("package", "single"), "application": info}
+
+    def add_document(self, body):
+        return self.service.import_document(body["kind"], Path(body["path"]))
+
+    def remove_document(self, body):
+        index = body.get("index")
+        self.service.remove_document(body["kind"], int(index) if index is not None else None)
+        return True
+
+    def application_fields(self, body):
+        """Korrektur der Erkennung (alte Firma/Stelle in der hochgeladenen Bewerbung)."""
+        self.service.set_application_fields(str(body.get("company", "")), str(body.get("title", "")))
+        return True
+
+    def document_settings(self, body):
+        """Deckblatt neu erzeugen oder unverändert beilegen; eine Mappe oder einzelne Dateien."""
+        def update(data):
+            docs = data["settings"].setdefault("documents", {})
+            if body.get("cover_mode") in ("generate", "original"):
+                docs["cover_mode"] = body["cover_mode"]
+            if body.get("package") in ("single", "separate"):
+                docs["package"] = body["package"]
+        self.store.change(update)
+        return True
+
     GET = {"status": status, "jobs": jobs, "job": job, "queue": queue, "applications": applications,
-           "settings": settings, "plan": plan}
+           "settings": settings, "plan": plan, "documents": documents}
     POST = {"settings": save_settings, "password": set_password, "search": search, "cycle": cycle, "review": review,
             "prepare": prepare, "draft": save_draft, "address": set_address, "find_address": find_address,
             "ignore": ignore, "approve": approve, "send": send, "portal": mark_portal, "export": export,
             "preview": preview, "mail_preview": mail_preview, "check_mail": check_mail, "link": link,
             "manual": add_manual, "ask": ask, "interview": interview, "follow_up": follow_up,
-            "followed": followed, "document": import_document, "cv_text": import_cv_text}
+            "followed": followed, "document": import_document, "cv_text": import_cv_text,
+            "remove_document": remove_document, "application_fields": application_fields,
+            "document_settings": document_settings}
 
 
 def make_handler(kern: Kern, token: str):

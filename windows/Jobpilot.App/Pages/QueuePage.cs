@@ -44,6 +44,8 @@ public sealed class QueuePage(IShell shell) : ISeite
         body.Children.Add(address.ValueKind == JsonValueKind.Object
             ? Ui.Hint($"Anschrift: {address.Str("street")}, {address.Str("postcode")} {address.Str("city")} (Quelle: {address.Str("source")})")
             : Ui.Hint("🔴 Anschrift der Firma fehlt – unter „Bearbeiten“ eintragen."));
+        body.Children.Add(Ui.Hint($"🗎 Format: {job.Str("country")} ({job.Str("norm")})"));
+        foreach (var hint in job.Items("hints")) body.Children.Add(Ui.Body("💡 " + hint.GetString()));
         body.Children.Add(Ui.Hint(job.Str("route") == "email" ? $"Weg: E-Mail an {job.Str("route_target")}" : $"Weg: {job.Str("route")} {job.Str("route_target")}"));
         body.Children.Add(Ui.Row(
             Ui.Accent("Ja, bewerben", () => _ = Approve(job), Symbol.Accept),
