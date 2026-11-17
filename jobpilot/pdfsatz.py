@@ -29,18 +29,40 @@ LINE = 1.35                       # Zeilenabstand als Vielfaches der Schriftgrö
 
 _WINDOWS_FONTS = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 FONT_FILES = {
+    # Windows: Arial vor Segoe UI. Segoe UI teilt sich die Klammer-Glyphe mit U+FD3E/FD3F; PyMuPDF schrieb
+    # dann „﴾m/w/d﴿“ in die Textebene – sichtbar richtig, aber Bewerbermanagementsysteme lesen Unsinn.
     False: ["/usr/share/fonts/noto/NotoSans-Regular.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", str(_WINDOWS_FONTS / "segoeui.ttf"),
-            str(_WINDOWS_FONTS / "arial.ttf")],
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", str(_WINDOWS_FONTS / "arial.ttf"),
+            str(_WINDOWS_FONTS / "calibri.ttf"), str(_WINDOWS_FONTS / "segoeui.ttf")],
     True: ["/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-           "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", str(_WINDOWS_FONTS / "segoeuib.ttf"),
-           str(_WINDOWS_FONTS / "arialbd.ttf")],
+           "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", str(_WINDOWS_FONTS / "arialbd.ttf"),
+           str(_WINDOWS_FONTS / "calibrib.ttf"), str(_WINDOWS_FONTS / "segoeuib.ttf")],
 }
+
+
+# Zeichen, die in Bewerbungen vorkommen und beim Auslesen der PDF exakt so zurückkommen müssen
+ROUNDTRIP = "Elektriker (m/w/d) – „Bewerbung“ 2.800 € ÄÖÜäöüß @ & / [x] {y}"
+
+
+def reads_back(path: str) -> bool:
+    """Schreibt eine Probezeile mit dieser Schrift und liest sie aus der PDF zurück. Nur Schriften, deren
+    Textebene stimmt, taugen für Bewerbungen (Bewerbermanagementsysteme lesen den Text, nicht das Bild)."""
+    try:
+        document = pymupdf.open()
+        page = document.new_page()
+        writer = pymupdf.TextWriter(page.rect)
+        writer.append((50, 100), ROUNDTRIP, font=pymupdf.Font(fontfile=path), fontsize=11)
+        writer.write_text(page)
+        text = pymupdf.open("pdf", document.tobytes())[0].get_text().strip()
+        return text == ROUNDTRIP
+    except Exception:
+        return False
 
 
 @lru_cache(maxsize=2)
 def _font_file(bold: bool) -> str:
-    return next((path for path in FONT_FILES[bold] if Path(path).is_file()), "")
+    """Erste vorhandene Schrift, deren Text sich fehlerfrei zurücklesen lässt."""
+    return next((path for path in FONT_FILES[bold] if Path(path).is_file() and reads_back(path)), "")
 
 
 @lru_cache(maxsize=2)

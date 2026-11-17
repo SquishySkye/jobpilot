@@ -31,6 +31,17 @@ class PdfSatzTests(unittest.TestCase):
                      "Bewerbung als Elektriker/in", "2.696 €", "„brutto“"):
             self.assertIn(part, text)
 
+    def test_brackets_read_back_exactly(self):
+        """Text der PDF muss exakt stimmen – Windows/Segoe UI lieferte „﴾m/w/d﴿“ (U+FD3E)."""
+        job = {**JOB, "title": "Elektriker (m/w/d)"}
+        _, text = self.text(pdfsatz.render_letter(self.folder / "k.pdf", PROFILE, job, "Als Elektriker (m/w/d) – „gern“."))
+        self.assertIn("Bewerbung als Elektriker (m/w/d)", text)
+        self.assertIn("Als Elektriker (m/w/d) – „gern“.", text)
+        self.assertNotIn("\ufd3e", text)
+
+    def test_unusable_font_is_skipped(self):
+        self.assertFalse(pdfsatz.reads_back(str(self.folder / "gibt-es-nicht.ttf")))
+
     def test_cover_with_photo(self):
         photo = self.folder / "foto.png"
         pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 300, 400), 0).save(photo)
