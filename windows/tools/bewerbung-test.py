@@ -94,6 +94,27 @@ def sample_application(folder: Path) -> Path:
     return path
 
 
+def sample_word(folder: Path) -> Path:
+    """Dieselbe Bewerbung als Word-Datei (der häufigste Fall bei echten Nutzern): Upload geht über LibreOffice."""
+    import docx
+    from docx.enum.text import WD_BREAK
+    document = docx.Document()
+    document.add_paragraph("BEWERBUNG")
+    document.add_paragraph("als Industriemechaniker (m/w/d) bei der Alte Maschinenbau GmbH")
+    document.paragraphs[-1].add_run().add_break(WD_BREAK.PAGE)
+    for text in ["Max Muster", "Weg 1 · 90402 Nürnberg", "", "Alte Maschinenbau GmbH", "Industriestraße 5",
+                 "70173 Stuttgart", "", "Nürnberg, 14.09.2026", "", "Bewerbung als Industriemechaniker (m/w/d)", "",
+                 "Sehr geehrte Damen und Herren,", "die Alte Maschinenbau GmbH steht für Präzision.",
+                 "Über ein Gespräch freue ich mich.", "Mit freundlichen Grüßen", "Max Muster"]:
+        document.add_paragraph(text)
+    document.paragraphs[-1].add_run().add_break(WD_BREAK.PAGE)
+    document.add_paragraph("Lebenslauf")
+    document.add_paragraph("2018-2021 Ausbildung, Beispielwerk AG")
+    path = folder / "Meine Bewerbung.docx"
+    document.save(path)
+    return path
+
+
 with tempfile.TemporaryDirectory() as home:
     process = subprocess.Popen([KERN, "--token", "test", "--daten", home], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, text=True, encoding="utf-8")
@@ -196,6 +217,35 @@ with tempfile.TemporaryDirectory() as home:
         raw_lines = [line.strip() for line in pages[1].splitlines()]
         check(case, "Sehr geehrte Damen und Herren," in raw_lines and "Über ein Gespräch freue ich mich." in raw_lines,
               "Absätze bleiben getrennt (Anrede und Schlusssatz je eigene Zeile)")
+
+    # --- Dieselbe Bewerbung als Word-Datei: Upload darf nicht hängen (früher endloses „wird gelesen …“) ---
+    print("\n== Komplette Bewerbung als Word-Datei")
+    import time
+    started = time.monotonic()
+    try:
+        print("  Hochladen:", call("document", {"kind": "application", "path": str(sample_word(Path(home)))}))
+        seconds = time.monotonic() - started
+        info = call("documents")["application"]
+        check("word", seconds < 150, f"Word-Upload fertig nach {seconds:.0f} s")
+        check("word", info["company"] == "Alte Maschinenbau GmbH", f"alte Firma erkannt: {info['company']!r}")
+        job_id = call("manual", {"title": "Monteur", "company": "Donau Anlagen GmbH", "location": "Linz",
+                                 "description": "Wir suchen Monteur."})
+        call("address", {"id": job_id, "street": "Hafenstraße 8", "place": "4020 Linz"})
+        started = time.monotonic()
+        call("prepare", {"id": job_id, "ai": True})
+        call("draft", {"id": job_id, "approved": True, "recipient": "jobs@example.org", "recipient_confirmed": True})
+        files = call("export", {"id": job_id})
+        seconds = time.monotonic() - started
+        with pymupdf.open(Path(files[1])) as document:
+            flat = [" ".join(page.get_text().split()) for page in document]
+            for index, page in enumerate(document, 1):
+                page.get_pixmap(dpi=80).save(OUT / f"word-at-seite{index}.png")
+        print(f"  Mappe aus Word erstellt in {seconds:.0f} s")
+        check("word", any("Donau Anlagen GmbH" in text and "ÖSTERREICH" in text for text in flat),
+              "Anschreiben aus Word: neue Firma und Länderzeile ÖSTERREICH")
+        check("word", not any("Alte Maschinenbau" in text for text in flat), "keine Reste der alten Firma")
+    except Exception as error:                    # Zeitüberschreitung oder Fehlermeldung des Kerns
+        check("word", False, f"Word-Bewerbung: {error} (nach {time.monotonic() - started:.0f} s)")
 
     process.stdin.close()
     process.wait(timeout=15)

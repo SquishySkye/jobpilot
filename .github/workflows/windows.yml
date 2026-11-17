@@ -28,6 +28,9 @@ jobs:
         run: python windows/tools/kern-test.py dist/jobpilot-kern/jobpilot-kern.exe
       # Komplette Bewerbungen DE/AT mit dem Windows-Kern erzeugen und Inhalt der PDFs prüfen
       # Läuft weiter, damit auch App und Oberflächentest ein Ergebnis liefern; ganz am Ende wird ausgewertet
+      # LibreOffice wie beim Nutzer, damit auch der Word-Upload unter Windows geprüft wird
+      - name: LibreOffice installieren
+        run: choco install libreoffice-fresh -y --no-progress
       - name: Bewerbungen prüfen
         id: bewerbung
         continue-on-error: true

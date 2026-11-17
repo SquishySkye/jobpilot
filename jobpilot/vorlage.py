@@ -980,6 +980,44 @@ def letter_problem(info: dict, pdf: Path, original: Path) -> str:
     return problems[0] if problems else ""
 
 
+OFFICE_TIMEOUT = 120   # Sekunden; ein Kaltstart von LibreOffice unter Windows braucht bis ~30 s
+
+
+def _kill_tree(process: subprocess.Popen):
+    """LibreOffice samt Kindprozessen beenden (soffice.exe startet unter Windows soffice.bin)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            os.killpg(process.pid, 9)
+    except (OSError, subprocess.TimeoutExpired):
+        process.kill()
+
+
+def run_office(command: list[str], timeout: float) -> int:
+    """LibreOffice starten und auf das Ende warten. Rückgabe: Exit-Code (-1 bei Zeitüberschreitung).
+
+    Bewusst ohne Pipes (stdout/stderr -> DEVNULL): unter Windows erbt soffice.bin die Pipes von
+    soffice.exe; subprocess.run(capture_output=True) wartet dann nach einem Timeout endlos auf deren
+    Ende – die Oberfläche zeigte „Bewerbung wird gelesen …“ ohne Ende. stdin ebenfalls DEVNULL, damit
+    LibreOffice nicht die stdin-Pipe des Kerns erbt (deren Ende beendet den Kern)."""
+    extra = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+             if os.name == "nt" else {"start_new_session": True})
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, **extra)
+    try:
+        return process.wait(timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(process)
+        try:
+            process.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+        return -1
+
+
 def to_pdf(source: Path, folder: Path) -> Path:
     """Word -> PDF mit LibreOffice. Eigenes Profil, damit ein offenes LibreOffice nicht stört."""
     # Unter Windows liegt LibreOffice meist nicht im PATH, sondern im Programmordner
@@ -991,13 +1029,17 @@ def to_pdf(source: Path, folder: Path) -> Path:
         raise ValueError("Für Word-Vorlagen wird LibreOffice benötigt (Linux: Paket libreoffice-fresh, "
                          "Windows: libreoffice.org). Alternativ die Vorlage als PDF hochladen.")
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with tempfile.TemporaryDirectory(prefix="jobpilot-lo-") as profile:
-        try:
-            subprocess.run([office, "--headless", f"-env:UserInstallation={Path(profile).as_uri()}",
-                            "--convert-to", "pdf", "--outdir", str(folder), str(source)],
-                           capture_output=True, timeout=180, check=True)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-            raise ValueError("LibreOffice konnte die Word-Datei nicht in PDF umwandeln.") from error
+    # ignore_cleanup_errors: unter Windows hält ein gerade beendetes LibreOffice Dateien im Profil noch kurz fest
+    with tempfile.TemporaryDirectory(prefix="jobpilot-lo-", ignore_cleanup_errors=True) as profile:
+        command = [office, "--headless", "--norestore", "--nologo", "--nodefault", "--nolockcheck",
+                   f"-env:UserInstallation={Path(profile).as_uri()}",
+                   "--convert-to", "pdf", "--outdir", str(folder), str(source)]
+        code = run_office(command, OFFICE_TIMEOUT)
+    if code == -1:
+        raise ValueError(f"LibreOffice hat nach {OFFICE_TIMEOUT} s nicht geantwortet und wurde beendet. "
+                         "Bitte erneut versuchen oder die Bewerbung als PDF hochladen.")
+    if code != 0:
+        raise ValueError("LibreOffice konnte die Word-Datei nicht in PDF umwandeln.")
     result = folder / (source.stem + ".pdf")
     if not result.is_file():
         raise ValueError("LibreOffice hat keine PDF erzeugt.")
