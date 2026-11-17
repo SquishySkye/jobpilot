@@ -26,7 +26,7 @@ public sealed class SettingsPage(IShell shell) : ISeite
     private readonly PasswordBox _password = new() { Header = "Passwort / App-Passwort", PlaceholderText = "wird sicher in Windows gespeichert" };
     private readonly TextBox _imapHost = Ui.Field("IMAP-Server (Antworten lesen)", "imap.web.de");
     private readonly NumberBox _imapPort = Number("IMAP-Port", 1, 65535);
-    private readonly ToggleSwitch _mailCheck = new() { Header = "Postfach regelmäßig nach Antworten durchsuchen" };
+    private readonly ToggleSwitch _mailCheck = new() { Header = "Postfach regelmäßig nach Antworten durchsuchen", OnContent = "An", OffContent = "Aus" };
     private readonly TextBlock _passwordState = Ui.Hint();
     private UIElement? _view;
 

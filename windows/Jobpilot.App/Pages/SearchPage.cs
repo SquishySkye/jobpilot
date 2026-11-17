@@ -14,7 +14,7 @@ public sealed class SearchPage(IShell shell) : ISeite
     private readonly TextBox _location = Ui.Field("Ort oder PLZ (leer = überall)", "8010 Graz");
     private readonly NumberBox _radius = new() { Header = "Umkreis in km (Deutschland)", Minimum = 0, Maximum = 200, SmallChange = 5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline };
     private readonly ComboBox _offer = new() { Header = "Angebotsart", MinWidth = 260 };
-    private readonly ToggleSwitch _remote = new() { Header = "Nur Homeoffice/Remote" };
+    private readonly ToggleSwitch _remote = new() { Header = "Nur Homeoffice/Remote", OnContent = "An", OffContent = "Aus" };
     private readonly StackPanel _sources = new() { Spacing = 4 };
     private readonly ComboBox _region = new() { Header = "Region (Österreich)", MinWidth = 320 };
     private readonly TextBox _required = Ui.Field("Diese Begriffe müssen vorkommen (optional)");
