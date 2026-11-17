@@ -26,6 +26,10 @@ with tempfile.TemporaryDirectory() as home:
     print("Plan:", call("plan")["text"].splitlines()[0])
     print("Antwort:", call("ask", {"text": "Hallo"})["text"])
     print("Einstellungen:", list(call("settings")["choices"]))
+    # Speichern muss ankommen (0.5.0: unter Windows ging jedes Speichern verloren)
+    call("settings", {"search": {"terms": "Elektriker"}})
+    assert call("settings")["search"]["terms"] == "Elektriker", "Speichern kam nicht an"
+    print("Speichern: ok")
     process.stdin.close()                 # Kern beendet sich, wenn stdin schließt
     process.wait(timeout=15)
     print("Kern beendet mit", process.returncode)

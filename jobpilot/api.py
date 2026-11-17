@@ -290,12 +290,29 @@ def make_handler(kern: Kern, token: str):
         def do_GET(self):
             self.handle_call(Kern.GET, lambda: parse_qs(urlsplit(self.path).query))
 
+        def read_body(self) -> bytes:
+            """Anfrageinhalt lesen – mit Längenangabe ODER in Teilstücken (Transfer-Encoding: chunked).
+            .NET (PostAsJsonAsync) sendet ohne Content-Length in Teilstücken; früher kam der Inhalt
+            dann leer an und unter Windows ging jedes Speichern verloren."""
+            if "chunked" in self.headers.get("Transfer-Encoding", "").casefold():
+                data = b""
+                while True:
+                    size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
+                    if size == 0:
+                        self.rfile.readline()            # Leerzeile nach dem letzten Stück
+                        return data
+                    data += self.rfile.read(size)
+                    self.rfile.readline()                # Zeilenende nach jedem Stück
+                    if len(data) > MAX_BODY:
+                        raise ValueError("Anfrage zu groß.")
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BODY:
+                raise ValueError("Anfrage zu groß.")
+            return self.rfile.read(length)
+
         def do_POST(self):
             def body():
-                length = int(self.headers.get("Content-Length") or 0)
-                if length > MAX_BODY:
-                    raise ValueError("Anfrage zu groß.")
-                return json.loads(self.rfile.read(length) or b"{}")
+                return json.loads(self.read_body() or b"{}")
             self.handle_call(Kern.POST, body)
 
     return Handler

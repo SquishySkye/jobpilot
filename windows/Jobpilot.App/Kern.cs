@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -77,8 +76,12 @@ public sealed class Kern : IDisposable
 
     public Task<JsonElement> GetAsync(string path) => SendAsync(() => _http!.GetAsync(path));
 
+    /// <summary>
+    /// JSON senden. Bewusst als fertiger Text (StringContent, mit Content-Length): PostAsJsonAsync sendet in
+    /// Teilstücken ohne Längenangabe, das kam beim Kern früher leer an – Speichern ging verloren.
+    /// </summary>
     public Task<JsonElement> PostAsync(string path, object? body = null) =>
-        SendAsync(() => _http!.PostAsJsonAsync(path, body ?? new { }, Json));
+        SendAsync(() => _http!.PostAsync(path, new StringContent(JsonSerializer.Serialize(body ?? new { }, Json), Encoding.UTF8, "application/json")));
 
     private async Task<JsonElement> SendAsync(Func<Task<HttpResponseMessage>> request)
     {

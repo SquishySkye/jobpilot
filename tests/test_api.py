@@ -56,6 +56,24 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("password", self.store.snapshot()["profile"])
         self.assertEqual(self.store.setting("min_score"), 60)
 
+    def test_chunked_body_is_read(self):
+        """So sendet die Windows-App (.NET): ohne Content-Length, in Teilstücken."""
+        import http.client
+        body = json.dumps({"search": {"terms": "Elektriker, Monteur"}}).encode()
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection.putrequest("POST", "/api/settings")
+        connection.putheader("X-Jobpilot-Token", TOKEN)
+        connection.putheader("Content-Type", "application/json")
+        connection.putheader("Transfer-Encoding", "chunked")
+        connection.endheaders()
+        for piece in (body[:10], body[10:]):
+            connection.send(f"{len(piece):x}\r\n".encode() + piece + b"\r\n")
+        connection.send(b"0\r\n\r\n")
+        answer = json.loads(connection.getresponse().read())
+        connection.close()
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(self.store.snapshot()["search"]["terms"], "Elektriker, Monteur")
+
     def test_moving_to_austria_turns_on_austrian_search(self):
         result = self.call("settings", {"profile": {"country": "AT"}})["result"]
         self.assertIn("Österreich-Suche", result["notice"])
