@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Programmsymbol Jobpilot: Aktentasche mit Papierflieger (Bewerbung abschicken) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#62a0ea"/>
+      <stop offset="1" stop-color="#1c71d8"/>
+    </linearGradient>
+    <linearGradient id="plane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6d32d"/>
+      <stop offset="1" stop-color="#f5a623"/>
+    </linearGradient>
+  </defs>
+  <!-- Hintergrund: abgerundetes Quadrat mit leichtem Schatten -->
+  <rect x="8" y="10" width="112" height="112" rx="26" fill="#000" opacity="0.18"/>
+  <rect x="8" y="6" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <!-- Aktentasche -->
+  <path d="M50 40 v-6 a6 6 0 0 1 6 -6 h16 a6 6 0 0 1 6 6 v6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <rect x="26" y="40" width="76" height="52" rx="10" fill="#fff"/>
+  <rect x="26" y="58" width="76" height="6" fill="#c0d8f7"/>
+  <rect x="57" y="54" width="14" height="14" rx="3" fill="#1c71d8"/>
+  <!-- Papierflieger oben rechts -->
+  <path d="M74 30 L114 16 L100 54 L90 42 Z" fill="url(#plane)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M90 42 L114 16" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,56 @@
+# Baut die Windows-Fassung: Python-Kern (PyInstaller) + WinUI-3-Oberfläche. WinUI lässt sich nur unter Windows kompilieren.
+# Ein Tag "v*" legt zusätzlich eine Veröffentlichung (Release) mit der fertigen ZIP an.
+name: Windows
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pakete für den Kern
+        run: pip install -r windows/kern/requirements.txt
+      # Plattformunabhängige Tests des Kerns (ohne GTK-Oberfläche) auch unter Windows
+      - name: Kern testen
+        run: python -m unittest tests.test_land tests.test_assistent tests.test_api tests.test_pdfsatz tests.test_storage tests.test_sources tests.test_fortschritt -v
+      - name: Kern bauen
+        run: pyinstaller --noconfirm --onedir --name jobpilot-kern --collect-data docx --paths . windows/kern/jobpilot_kern.py
+      - name: Gebauten Kern prüfen
+        run: python windows/tools/kern-test.py dist/jobpilot-kern/jobpilot-kern.exe
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: App bauen
+        run: dotnet publish windows/Jobpilot.App -c Release -p:Platform=x64 -o publish
+      - name: Kern beilegen
+        run: Copy-Item -Recurse dist/jobpilot-kern publish/kern
+
+      - name: App starten (Starttest mit Bildschirmfotos)
+        run: ./windows/tools/smoke-test.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Starttest
+          path: smoke/*.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jobpilot-Windows
+          path: publish
+      - name: ZIP für die Veröffentlichung
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: Compress-Archive -Path publish/* -DestinationPath Jobpilot-Windows-${{ github.ref_name }}.zip
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: Jobpilot-Windows-${{ github.ref_name }}.zip

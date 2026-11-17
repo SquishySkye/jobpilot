@@ -1,0 +1,84 @@
+[
+ {
+  "name": "idle",
+  "loop": true,
+  "frames": 76,
+  "tags": []
+ },
+ {
+  "name": "idle_talk",
+  "loop": true,
+  "frames": 89,
+  "tags": []
+ },
+ {
+  "name": "yes",
+  "loop": false,
+  "frames": 76,
+  "tags": []
+ },
+ {
+  "name": "walk",
+  "loop": true,
+  "frames": 41,
+  "tags": []
+ },
+ {
+  "name": "jump_start",
+  "loop": false,
+  "frames": 41,
+  "tags": []
+ },
+ {
+  "name": "jump_air",
+  "loop": true,
+  "frames": 76,
+  "tags": []
+ },
+ {
+  "name": "jump_land",
+  "loop": false,
+  "frames": 39,
+  "tags": []
+ },
+ {
+  "name": "hang",
+  "loop": true,
+  "frames": 66,
+  "tags": []
+ },
+ {
+  "name": "greeting",
+  "loop": false,
+  "frames": 165,
+  "tags": []
+ },
+ {
+  "name": "stretch",
+  "loop": false,
+  "frames": 127,
+  "tags": []
+ },
+ {
+  "name": "floor_sit",
+  "loop": false,
+  "frames": 73,
+  "tags": []
+ },
+ {
+  "name": "gen_waves_excitedly_42829",
+  "loop": false,
+  "frames": 120,
+  "tags": [
+   "dynamic"
+  ]
+ },
+ {
+  "name": "gen_claps_her_hands_excitedly_42884",
+  "loop": false,
+  "frames": 120,
+  "tags": [
+   "dynamic"
+  ]
+ }
+]

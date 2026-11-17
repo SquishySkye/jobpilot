@@ -1,0 +1,74 @@
+"""Lokale Schnittstelle für die Windows-Oberfläche: Zugriffsschutz, Lesen, Speichern, Assistentin."""
+
+import json
+import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from jobpilot import api
+from jobpilot.sources import make_job
+
+from .helpers import temp_store
+
+TOKEN = "geheim-123"
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.store = temp_store()
+        job = make_job("Elektriker/in", "Muster GmbH", "Graz", "Mindestentgelt 2.500 EUR brutto pro Monat.")
+        job["status"] = "Zur Freigabe"
+        self.job_id = job["id"]
+        self.store.change(lambda data: data["jobs"].append(job))
+        lines = []
+        self.server = api.serve(self.store, 0, TOKEN, lines.append)
+        self.port = json.loads(lines[0])["port"]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def call(self, name, body=None, token=TOKEN):
+        data = None if body is None else json.dumps(body).encode()
+        request = Request(f"http://127.0.0.1:{self.port}/api/{name}", data=data,
+                          headers={"X-Jobpilot-Token": token, "Content-Type": "application/json"})
+        with urlopen(request, timeout=10) as response:
+            return json.loads(response.read())
+
+    def test_wrong_token_is_rejected(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.call("status", token="falsch")
+        self.assertEqual(caught.exception.code, 403)
+        caught.exception.close()
+
+    def test_status_jobs_and_detail(self):
+        status = self.call("status")["result"]
+        self.assertEqual(status["queue"], 1)
+        jobs = self.call("jobs?status=offen")["result"]
+        self.assertEqual(jobs[0]["salary"], "2.500 € brutto/Monat")
+        detail = self.call(f"job?id={self.job_id}")["result"]
+        self.assertIn("Mindestentgelt", detail["description"])
+
+    def test_settings_only_allowed_fields(self):
+        result = self.call("settings", {"profile": {"country": "AT", "password": "nein"},
+                                        "settings": {"min_score": 60}})["result"]
+        self.assertEqual(result["profile"]["country"], "AT")
+        self.assertNotIn("password", self.store.snapshot()["profile"])
+        self.assertEqual(self.store.setting("min_score"), 60)
+
+    def test_moving_to_austria_turns_on_austrian_search(self):
+        result = self.call("settings", {"profile": {"country": "AT"}})["result"]
+        self.assertIn("Österreich-Suche", result["notice"])
+        self.assertIn("eures", result["search"]["sources"])
+        self.assertEqual(result["search"]["at_region"], "auto")
+        self.assertEqual(self.call("settings", {"profile": {"country": "AT"}})["result"]["notice"], "")
+
+    def test_assistant_and_errors_are_json(self):
+        answer = self.call("ask", {"text": "Was ist in der Freigabe?"})["result"]
+        self.assertIn("1 Bewerbung", answer["text"])
+        self.assertFalse(self.call("job?id=fehlt")["ok"])
+        self.assertIn("Angabe fehlt", self.call("ignore", {})["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

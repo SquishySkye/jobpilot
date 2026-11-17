@@ -1,0 +1,8 @@
+[project]
+name = "jobpilot"
+version = "0.5.0"
+description = "Lokale Jobsuche, Profilabgleich und Bewerbungsassistenz für Linux"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110

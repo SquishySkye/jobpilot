@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Jobpilot
+GenericName=Jobsuche und Bewerbungen
+Comment=Jobs finden, mit dem Profil abgleichen und Bewerbungen erstellen
+Exec=/home/skye/Coding/Projekte/jobpilot/start.sh
+Icon=de.skye.Jobpilot
+Terminal=false
+Categories=Office;
+Keywords=Job;Bewerbung;Stellen;Arbeit;Anschreiben;Lebenslauf;
+StartupNotify=true
+StartupWMClass=de.skye.Jobpilot

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+state.json
+*.log
+# Windows-Bau
+windows/**/bin/
+windows/**/obj/
+build/
+dist/
+publish/
+smoke/
+*.spec
