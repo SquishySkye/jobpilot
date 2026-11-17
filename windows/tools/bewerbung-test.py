@@ -108,7 +108,13 @@ with tempfile.TemporaryDirectory() as home:
             check(case, country_line in lines, f"Länderzeile „{country_line}“ (Post ins Ausland)")
         else:
             check(case, "Deutschland" not in lines and "Österreich" not in lines, "keine Länderzeile (Inland)")
-        check(case, f"Bewerbung als {title}" in letter, f"Betreff „Bewerbung als {title}“")
+        subject_ok = f"Bewerbung als {title}" in letter
+        check(case, subject_ok, f"Betreff „Bewerbung als {title}“")
+        if not subject_ok:
+            # Zur Fehlersuche: so liest ein Bewerbermanagementsystem die Zeilen aus der PDF
+            for line in letter.splitlines():
+                if title.split()[0] in line:
+                    print("      gelesen:", repr(line), [hex(ord(c)) for c in line if not c.isalnum() and c != " "])
         check(case, company in letter.replace("\n", " ") and title in letter, "Firma und Stelle im Text eingesetzt")
         check(case, "fünf Jahren Erfahrung" in letter.replace("\n", " "), "Profiltext ({profil}) eingesetzt")
         check(case, "{" not in letter and "}" not in letter, "keine übrig gebliebenen Platzhalter")
