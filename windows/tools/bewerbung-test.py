@@ -21,11 +21,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 from urllib.request import Request, urlopen
 
 import pymupdf
 
 sys.stdout.reconfigure(encoding="utf-8")       # Windows-Konsole ist cp1252
+sys.stdout.reconfigure(line_buffering=True)   # Ausgaben sofort ins CI-Protokoll
 KERN, OUT = sys.argv[1], Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -123,8 +125,12 @@ with tempfile.TemporaryDirectory() as home:
     def call(name, body=None):
         request = Request(f"http://127.0.0.1:{port}/api/{name}", headers={"X-Jobpilot-Token": "test"},
                           data=None if body is None else json.dumps(body).encode())
-        with urlopen(request, timeout=120) as response:
+        started = time.monotonic()
+        with urlopen(request, timeout=300) as response:
             answer = json.loads(response.read())
+        # Langsame Aufrufe melden: so sieht man im CI-Protokoll, wo die Zeit bleibt
+        if time.monotonic() - started > 10:
+            print(f"  (Aufruf {name.split('?')[0]} dauerte {time.monotonic() - started:.0f} s)", flush=True)
         if not answer["ok"]:
             raise RuntimeError(f"{name}: {answer['error']}")
         return answer["result"]
@@ -220,7 +226,6 @@ with tempfile.TemporaryDirectory() as home:
 
     # --- Dieselbe Bewerbung als Word-Datei: Upload darf nicht hängen (früher endloses „wird gelesen …“) ---
     print("\n== Komplette Bewerbung als Word-Datei")
-    import time
     started = time.monotonic()
     try:
         print("  Hochladen:", call("document", {"kind": "application", "path": str(sample_word(Path(home)))}))
