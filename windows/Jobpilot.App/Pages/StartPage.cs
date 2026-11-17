@@ -40,6 +40,7 @@ public sealed class StartPage : ISeite
             if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; _ = Ask(_input.Text); }
         };
         _chatScroll.Content = _chat;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_input, "Frage an Lobo");
 
         // Linke Spalte: Fortschritt wie bei Duolingo
         var progress = Ui.Column(4,
@@ -63,6 +64,7 @@ public sealed class StartPage : ISeite
             quick.Children.Add(chip);
         }
         var send = new Button { Content = new SymbolIcon(Symbol.Send), Style = Ui.Resource<Style>("AccentButtonStyle") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(send, "Fragen");
         send.Click += (_, _) => _ = Ask(_input.Text);
         var inputRow = new Grid { ColumnSpacing = 8 };
         inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

@@ -26,6 +26,12 @@ jobs:
         run: pyinstaller --noconfirm --onedir --name jobpilot-kern --collect-data docx --collect-data tzdata --paths . windows/kern/jobpilot_kern.py
       - name: Gebauten Kern prüfen
         run: python windows/tools/kern-test.py dist/jobpilot-kern/jobpilot-kern.exe
+      # Komplette Bewerbungen DE/AT mit dem Windows-Kern erzeugen und Inhalt der PDFs prüfen
+      # Läuft weiter, damit auch App und Oberflächentest ein Ergebnis liefern; ganz am Ende wird ausgewertet
+      - name: Bewerbungen prüfen
+        id: bewerbung
+        continue-on-error: true
+        run: python windows/tools/bewerbung-test.py dist/jobpilot-kern/jobpilot-kern.exe bewerbung
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -37,11 +43,24 @@ jobs:
 
       - name: App starten (Starttest mit Bildschirmfotos)
         run: ./windows/tools/smoke-test.ps1
+      # Bedient die App wie ein Mensch: eintragen, speichern, neu starten, prüfen (UI Automation)
+      - name: Oberflächentest
+        id: oberflaeche
+        continue-on-error: true
+        run: ./windows/tools/ui-test.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Starttest
-          path: smoke/*.png
+          name: Testbilder
+          path: |
+            smoke/*.png
+            uitest/*.png
+            bewerbung/*.png
+      - name: Testergebnis
+        if: steps.bewerbung.outcome == 'failure' || steps.oberflaeche.outcome == 'failure'
+        run: |
+          Write-Host "Bewerbungstest: ${{ steps.bewerbung.outcome }}, Oberflächentest: ${{ steps.oberflaeche.outcome }}"
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:

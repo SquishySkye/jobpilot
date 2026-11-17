@@ -1,4 +1,5 @@
 using Microsoft.UI.Text;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -40,6 +41,8 @@ internal static class Ui
     public static Button Plain(string text, Action action, Symbol? icon = null)
     {
         var button = new Button { Content = icon is null ? text : IconText(icon.Value, text) };
+        // Fester Name für Bildschirmleser und den Oberflächentest (mit Symbol hätte der Knopf sonst keinen)
+        AutomationProperties.SetName(button, text);
         button.Click += (_, _) => action();
         return button;
     }
@@ -111,6 +114,7 @@ internal static class Ui
     public static TextBox Field(string header, string placeholder = "", bool multiline = false, double height = 0)
     {
         var box = new TextBox { Header = header, PlaceholderText = placeholder };
+        AutomationProperties.SetName(box, header);       // Bildschirmleser und Oberflächentest finden es so
         if (multiline)
         {
             box.AcceptsReturn = true;
