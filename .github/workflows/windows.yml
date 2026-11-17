@@ -23,7 +23,7 @@ jobs:
       - name: Kern testen
         run: python -m unittest tests.test_land tests.test_assistent tests.test_api tests.test_pdfsatz tests.test_storage tests.test_sources tests.test_fortschritt -v
       - name: Kern bauen
-        run: pyinstaller --noconfirm --onedir --name jobpilot-kern --collect-data docx --paths . windows/kern/jobpilot_kern.py
+        run: pyinstaller --noconfirm --onedir --name jobpilot-kern --collect-data docx --collect-data tzdata --paths . windows/kern/jobpilot_kern.py
       - name: Gebauten Kern prüfen
         run: python windows/tools/kern-test.py dist/jobpilot-kern/jobpilot-kern.exe
 
