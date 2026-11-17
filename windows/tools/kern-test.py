@@ -6,10 +6,12 @@ import sys
 import tempfile
 from urllib.request import Request, urlopen
 
+# Die Windows-Konsole ist cp1252; Antworten der Assistentin enthalten Emojis
+sys.stdout.reconfigure(encoding="utf-8")
 exe = sys.argv[1]
 with tempfile.TemporaryDirectory() as home:
     process = subprocess.Popen([exe, "--token", "test", "--daten", home], stdin=subprocess.PIPE,
-                               stdout=subprocess.PIPE, text=True)
+                               stdout=subprocess.PIPE, text=True, encoding="utf-8")
     port = json.loads(process.stdout.readline())["port"]
 
     def call(name, body=None):
