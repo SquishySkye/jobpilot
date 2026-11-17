@@ -1,6 +1,6 @@
 [project]
 name = "jobpilot"
-version = "0.5.3"
+version = "0.5.4"
 description = "Lokale Jobsuche, Profilabgleich und Bewerbungsassistenz für Linux"
 requires-python = ">=3.11"
 

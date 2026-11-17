@@ -7,7 +7,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>Jobpilot.App</RootNamespace>
     <AssemblyName>Jobpilot</AssemblyName>
-    <Version>0.5.3</Version>
+    <Version>0.5.4</Version>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
